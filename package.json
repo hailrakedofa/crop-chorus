@@ -1,0 +1,12 @@
+{
+  "name": "crop-chorus",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/core.test.mjs",
+    "test:browser": "node test/browser.mjs"
+  },
+  "devDependencies": { "axe-core": "4.14.1", "playwright": "1.57.0" }
+}

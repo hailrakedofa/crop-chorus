@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Crop Chorus · One photo, many frames</title><style>/* STYLES */</style></head>
+<body><a class="skip" href="#work">Skip to crop workspace</a>
+<header class="mast"><div class="brand"><svg viewBox="0 0 38 38" width="35" height="35" aria-hidden="true"><path d="M13 4H4v9m21-9h9v9M4 25v9h9m21-9v9h-9M12 18v-6h14v14H12v-4" fill="none" stroke="currentColor" stroke-width="2.7"/><circle cx="19" cy="19" r="3" fill="currentColor"/></svg><div><strong>Crop Chorus</strong><span>IMAGE REFRAMING DESK</span></div></div><div class="mast-right"><span class="local">● LOCAL ONLY</span><button id="demo" class="quiet" type="button">Load demo</button></div></header>
+<main id="work">
+<section class="intro" aria-labelledby="heading"><div><p class="kicker">ONE PHOTO / MULTIPLE FORMATS</p><h1 id="heading">Keep the subject.<br><em>Change the frame.</em></h1><p>Set one focal point. Check every aspect ratio before exporting.</p></div><div class="intro-actions"><button id="open" class="primary" type="button">Open image <span aria-hidden="true">↗&#xfe0e;</span></button><input id="image-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,image/bmp" hidden><span>JPEG, PNG, WebP, AVIF, GIF or BMP</span></div></section>
+<div class="workbench">
+<section class="source panel" aria-labelledby="source-title">
+<div class="panel-head"><div><p class="kicker">01 / COMPOSE</p><h2 id="source-title">Source &amp; focus</h2></div><button id="center" class="quiet" type="button">Center focus</button></div>
+<div class="filebar"><span id="image-name"></span><span id="image-size"></span></div>
+<div class="stage" id="drop-target"><div id="map-frame" class="map-frame"><canvas id="map" aria-label="Source image with crop outlines and focal point" role="img"></canvas></div></div>
+<p class="stage-note"><span class="swatch"></span><span id="shared-note">Shared area</span><span class="note-instruction">Click or drag to place focus.</span></p>
+<div class="controls"><label for="fx">Horizontal <output aria-hidden="true" id="fx-value" for="fx"></output><input id="fx" type="range" min="0" max="1000" value="728"></label><label for="fy">Vertical <output aria-hidden="true" id="fy-value" for="fy"></output><input id="fy" type="range" min="0" max="1000" value="648"></label></div>
+</section>
+<section class="panel previews" aria-labelledby="previews-title">
+<div class="panel-head"><div><p class="kicker">02 / COMPARE</p><h2 id="previews-title">Live proofs</h2></div><span class="badge" id="variant-count">4 frames</span></div>
+<fieldset id="ratios"><legend class="sr">Aspect ratios to include</legend></fieldset>
+<div class="proofs" id="proofs"></div>
+<p class="limit-note">The crops hug the image edges when they can’t center the focus.</p>
+</section>
+</div>
+<section class="export panel" aria-labelledby="export-title"><div><p class="kicker">03 / DELIVER</p><h2 id="export-title">Export the set</h2><p>Exact ratios, with no upscaling.</p></div><div class="export-settings"><label for="edge">Longest edge cap<select id="edge"><option value="720">720 px</option><option value="1080">1,080 px</option><option value="1600" selected>1,600 px</option><option value="2400">2,400 px</option></select></label><label for="encoding">File format<select id="encoding"><option value="png">PNG</option><option value="jpg" selected>JPEG · 92%</option></select></label></div><button id="export-all" class="primary" type="button">Download ZIP <span aria-hidden="true">↓</span></button></section>
+<p id="feedback" role="status" aria-live="polite"></p>
+<footer>Made for one image at a time. Files stay in this tab; no accounts or uploads.</footer></main><script>/* SCRIPT */</script></body></html>

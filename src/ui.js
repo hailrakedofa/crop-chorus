@@ -45,7 +45,11 @@ function sync(){
   }
 }
 function syncProofs(){
-  for(const [key,entry] of entries)entry.article.hidden=!selected.has(key);
+  for(const [key,entry] of entries){
+    entry.input.checked=selected.has(key);
+    entry.article.hidden=!entry.input.checked;
+  }
+  $('preset-save').disabled=!selected.size;
   empty.hidden=selected.size>0;
   sync();
 }
@@ -63,7 +67,7 @@ for(const f of formats){
   const size=document.createElement('small');size.className='proof-size';title.append(size);
   const save=document.createElement('button');save.type='button';save.className='quiet save';save.textContent='Save';save.disabled=true;
   save.setAttribute('aria-label','Save '+f.name+' '+ratio);
-  save.addEventListener('click',()=>download(false,f.key));meta.append(title,save);article.append(media,meta);proofs.append(article);entries.set(f.key,{article,canvas,size,save});
+  save.addEventListener('click',()=>download(false,f.key));meta.append(title,save);article.append(media,meta);proofs.append(article);entries.set(f.key,{article,canvas,size,save,input});
 }
 const empty=document.createElement('p');empty.className='empty';empty.textContent='Choose an aspect ratio to preview its crop.';proofs.append(empty);
 let raf=0;
@@ -104,6 +108,35 @@ function saveFile(blob,label){
   const a=document.createElement('a'), url=URL.createObjectURL(blob);
   try{a.href=url;a.download=label;document.body.append(a);a.click();a.remove();}finally{setTimeout(()=>URL.revokeObjectURL(url),30000);}
 }
+$('preset-save').addEventListener('click',()=>{
+  if(!selected.size)return;
+  const {edge,kind}=options();
+  const preset=makePreset({ratios:[...selected],longestEdge:edge,encoding:kind});
+  saveFile(new Blob([JSON.stringify(preset,null,2)+'\n'],{type:'application/json'}),'crop-chorus-preset.json');
+  say('Preset download started. It contains settings only.');
+});
+let presetLoadId=0;
+async function openPreset(file){
+  if(!file)return;
+  const seq=++presetLoadId;
+  if(!file.size || file.size>presetMaxBytes){
+    say('Choose a Crop Chorus preset under 4 KB. Current settings are unchanged.',true);return;
+  }
+  try{
+    const preset=parsePreset(await file.text());
+    if(seq!==presetLoadId)return;
+    selected.clear();
+    for(const key of preset.ratios)selected.add(key);
+    $('edge').value=String(preset.longestEdge);
+    $('encoding').value=preset.encoding;
+    syncProofs();
+    say('Export preset applied. Photo and focus are unchanged.');
+  }catch{
+    if(seq===presetLoadId)say('This is not a supported Crop Chorus preset. Current settings are unchanged.',true);
+  }
+}
+$('preset-open').addEventListener('click',()=>$('preset-file').click());
+$('preset-file').addEventListener('change',e=>{const file=e.currentTarget.files[0];e.currentTarget.value='';void openPreset(file);});
 async function renderFile(img,f,kind,base){
   const canvas=document.createElement('canvas');canvas.width=f.size.w;canvas.height=f.size.h;
   const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';

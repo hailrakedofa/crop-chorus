@@ -56,6 +56,7 @@ try{
   for(const id of ids.slice(0,5))await p.getByRole('checkbox',{name:id,exact:true}).uncheck();
   eq(await p.locator('.proof:visible').count(),0);ok(await p.getByRole('button',{name:'Download ZIP'}).isDisabled());
   ok(await p.getByText('Choose an aspect ratio to preview its crop.').isVisible());
+  ok(await p.getByRole('button',{name:'Save preset'}).isDisabled());
   for(const id of ids.slice(0,4))await p.getByRole('checkbox',{name:id,exact:true}).check();
   await p.getByRole('button',{name:'Load demo'}).click();await p.waitForFunction(()=>document.getElementById('fx').value==='728');
   eq(await p.locator('#fx-value').textContent(),'73%');
@@ -113,7 +114,7 @@ try{
         const meta=box.querySelector('.proof-meta').getBoundingClientRect();
         result.previewsOk&&=can.width>0&&can.height>0&&can.bottom<=media.bottom&&media.bottom<=meta.top+1;
       }
-      for(const selector of ['#open','#export-all','#center','#ratios','.export-settings']){
+      for(const selector of ['#open','#export-all','#center','#ratios','.export-settings','#preset-open','#preset-save']){
         const r=document.querySelector(selector).getBoundingClientRect();result.actionsOk&&=r.left>=0&&r.right<=innerWidth+1&&r.width>0;
       }
       return result;
@@ -130,6 +131,54 @@ try{
     await p.setViewportSize({width:1440,height:1120});await p.mouse.move(0,0);
     await p.screenshot({path:process.env.DEMO_SCREENSHOT,fullPage:true});
   }
+  // Export from the demo and import into a new tab with a different photo and focus.
+  await p.getByRole('checkbox',{name:ids[0],exact:true}).uncheck();
+  await p.getByRole('checkbox',{name:ids[1],exact:true}).uncheck();
+  await p.selectOption('#edge','720');
+  await p.selectOption('#encoding','png');
+  const preset=await readDownload(p,()=>p.getByRole('button',{name:'Save preset'}).click());
+  eq(preset.name,'crop-chorus-preset.json');
+  eq(JSON.parse(preset.data.toString()),{type:'crop-chorus-export-preset',version:1,ratios:['story','wide'],longestEdge:720,encoding:'png'});
+  ok(preset.data.length<200);
+  const fresh=await ctx.newPage();
+  fresh.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+  fresh.on('pageerror',e=>errors.push(e.message));
+  await fresh.goto(file);
+  await fresh.locator('#image-size').filter({hasText:'2400 × 1500 px'}).waitFor();
+  eq(await fresh.locator('.proof:visible').count(),4);
+  await fresh.locator('#image-file').setInputFiles({name:'Other subject.png',mimeType:'image/png',buffer:await png(1600,1200)});
+  await fresh.locator('#image-name').filter({hasText:'Other subject.png'}).waitFor();
+  await fresh.locator('#fx').focus();
+  await fresh.keyboard.press('End');
+  await fresh.locator('#fy').focus();
+  await fresh.keyboard.press('Home');
+  const snapshot=()=>fresh.evaluate(()=>{
+    const val=id=>document.getElementById(id).value;
+    return {photo:document.getElementById('image-name').textContent,focus:[val('fx'),val('fy')],
+      cap:val('edge'),format:val('encoding'),ratios:[...document.querySelectorAll('#ratios input:checked')].map(i=>i.getAttribute('aria-label')),
+      previews:[...document.querySelectorAll('.proof:not([hidden]) .proof-size')].map(x=>x.textContent)};
+  });
+  const [chooser]=await Promise.all([fresh.waitForEvent('filechooser'),fresh.getByRole('button',{name:'Open preset'}).click()]);
+  await chooser.setFiles({name:preset.name,mimeType:'application/json',buffer:preset.data});
+  await fresh.getByRole('status').filter({hasText:'Export preset applied'}).waitFor();
+  const restored={photo:'Other subject.png',focus:['1000','0'],cap:'720',format:'png',ratios:ids.slice(2,4),previews:['405 × 720','720 × 405']};
+  eq(await snapshot(),restored);
+  const output=await readDownload(fresh,()=>fresh.getByRole('button',{name:'Download ZIP'}).click());
+  const images=readZip(output.data);
+  eq([...images.keys()],['Other-subject-9x16.png','Other-subject-16x9.png']);
+  eq((await inspect(fresh,images.get('Other-subject-9x16.png').toString('base64'),'image/png')).slice(0,2),[405,720]);
+  eq((await inspect(fresh,images.get('Other-subject-16x9.png').toString('base64'),'image/png')).slice(0,2),[720,405]);
+  for(const [contents,message] of [['{broken','not a supported'],[preset.data.toString().replace('"version": 1','"version": 2'),'not a supported'],[' '.repeat(4097),'under 4 KB']]){
+    await fresh.locator('#preset-file').setInputFiles({name:preset.name,mimeType:'application/json',buffer:Buffer.from(contents)});
+    await fresh.getByRole('status').filter({hasText:message}).waitFor();
+    eq(await snapshot(),restored);
+  }
+  await fresh.locator('#preset-file').setInputFiles({name:preset.name,mimeType:'application/json',buffer:preset.data});
+  await fresh.getByRole('status').filter({hasText:'Export preset applied'}).waitFor();
+  eq(await snapshot(),restored);
+  await fresh.reload();
+  await fresh.locator('#image-size').filter({hasText:'2400 × 1500 px'}).waitFor();
+  eq((await snapshot()).ratios,ids.slice(0,4));
   eq(requests,[]);eq(errors,[]);
-  console.log(checks+' offline Chromium assertions; 20 viewport widths, six axe scans, four ZIP JPEG decodes, PNG transparency, and no runtime web requests.');
+  console.log(checks+' offline Chromium assertions; 20 viewport widths, six axe scans, real image and ZIP decodes, preset round trip, invalid preset protection, and no runtime web requests.');
 }finally{await browser.close();}

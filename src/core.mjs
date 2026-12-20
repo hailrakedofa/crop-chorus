@@ -6,6 +6,30 @@ export const formats = [
   {key:'classic', name:'Classic photo', w:4, h:3, color:'#ecaa83'},
   {key:'landscape', name:'Landscape', w:3, h:2, color:'#b6a2f8'}
 ];
+export const presetMaxBytes=4096;
+const presetType='crop-chorus-export-preset';
+function presetSettings(value) {
+  if (!value || typeof value!=='object' || Array.isArray(value)) throw new TypeError('Invalid export preset');
+  const {ratios,longestEdge,encoding}=value;
+  if (!Array.isArray(ratios) || !ratios.length || ratios.length>formats.length ||
+      new Set(ratios).size!==ratios.length || ratios.some(key=>!formats.some(f=>f.key===key)) ||
+      ![720,1080,1600,2400].includes(longestEdge) || !['jpg','png'].includes(encoding)) {
+    throw new TypeError('Invalid export preset settings');
+  }
+  return {ratios:formats.filter(f=>ratios.includes(f.key)).map(f=>f.key),longestEdge,encoding};
+}
+export function makePreset(value) {
+  return {type:presetType,version:1,...presetSettings(value)};
+}
+export function parsePreset(text) {
+  if (typeof text!=='string' || new TextEncoder().encode(text).length>presetMaxBytes) throw new RangeError('Export preset is too large');
+  const value=JSON.parse(text);
+  if (value?.type!==presetType || value.version!==1 ||
+      Object.keys(value).length!==5 || !['ratios','longestEdge','encoding'].every(key=>Object.hasOwn(value,key))) {
+    throw new TypeError('Not a supported Crop Chorus export preset');
+  }
+  return presetSettings(value);
+}
 export const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 export function frame(width,height,rw,rh,fx,fy) {
   if (![width,height,rw,rh].every(v=>Number.isFinite(v)&&v>0) || ![fx,fy].every(Number.isFinite)) throw new RangeError('Invalid crop geometry');

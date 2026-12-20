@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {formats,frame,shared,pixels,fileBase,crc32,zipStore} from '../src/core.mjs';
+import {formats,frame,shared,pixels,fileBase,crc32,zipStore,makePreset,parsePreset,presetMaxBytes} from '../src/core.mjs';
 
 test('square centers the focus when the photo permits it',()=>assert.deepEqual(frame(1000,600,1,1,.64,.2),{x:340,y:0,w:600,h:600}));
 test('portrait clamps right without introducing blank pixels',()=>assert.deepEqual(frame(1600,1200,4,5,.99,.5),{x:640,y:0,w:960,h:1200}));
@@ -38,3 +38,31 @@ test('ZIP has valid local and central records, UTF-8 bytes intact',()=>{
   assert.equal(out.readUInt16LE(out.length-12),1);
 });
 test('ZIP rejects path-like names',()=>assert.throws(()=>zipStore([{name:'../outside.png',bytes:new Uint8Array(1)}])));
+
+test('export preset round trip is canonical and contains only output settings',()=>{
+  const preset=makePreset({ratios:['wide','story'],longestEdge:720,encoding:'png',name:'Private photo.png',fx:.237});
+  assert.deepEqual(Object.keys(preset),['type','version','ratios','longestEdge','encoding']);
+  assert.deepEqual(parsePreset(JSON.stringify(preset)),{ratios:['story','wide'],longestEdge:720,encoding:'png'});
+});
+test('every nonempty ratio combination is representable at each cap and format',()=>{
+  for (let mask=1;mask<64;mask++) for(const longestEdge of [720,1080,1600,2400]) for(const encoding of ['png','jpg']){
+    const ratios=formats.filter((_,i)=>mask&(1<<i)).map(f=>f.key);
+    assert.deepEqual(parsePreset(JSON.stringify(makePreset({ratios,longestEdge,encoding}))),{ratios,longestEdge,encoding});
+  }
+});
+test('preset rejects wrong versions, unknown or duplicate ratios, malformed fields, and extras',()=>{
+  const good=makePreset({ratios:['wide'],longestEdge:720,encoding:'png'});
+  for(const bad of [null,[],{}, {...good,type:'other'}, {...good,version:2}, {...good,ratios:[]},
+    {...good,ratios:['wide','wide']}, {...good,ratios:['constructor']}, {...good,ratios:[42]},
+    {...good,ratios:'wide'}, {...good,longestEdge:'720'}, {...good,longestEdge:123},
+    {...good,encoding:'webp'}, {...good,image:'private.png'}]){
+    assert.throws(()=>parsePreset(JSON.stringify(bad)),TypeError);
+  }
+  assert.throws(()=>parsePreset('{not JSON'),SyntaxError);
+});
+test('preset input is bounded by bytes, not characters',()=>{
+  const json=JSON.stringify(makePreset({ratios:['square'],longestEdge:1080,encoding:'jpg'}));
+  assert.deepEqual(parsePreset(json.padEnd(presetMaxBytes,' ')),{ratios:['square'],longestEdge:1080,encoding:'jpg'});
+  assert.throws(()=>parsePreset(json.padEnd(presetMaxBytes+1,' ')),RangeError);
+  assert.throws(()=>parsePreset('é'.repeat(presetMaxBytes/2+1)),RangeError);
+});
